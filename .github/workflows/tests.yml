@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Routing rules
+      - name: Tests
         shell: powershell
-        run: .\tests\Get-LinkTarget.Tests.ps1
+        run: .\tests\ClaudeProfiles.Tests.ps1
       - name: Scripts parse
         shell: powershell
         run: |

@@ -11,9 +11,16 @@ param(
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'src\ClaudeProfiles.psm1') -Force
 
+if (Test-InsideClaudeApp) {
+    throw 'Run this from a normal PowerShell window, not from a shell inside Claude Desktop: Windows keeps registry changes made there private to the app, so the link router would stay registered.'
+}
+
+$wasDefault = Test-RouterIsLinkDefault
 Unregister-LinkRouter
-Remove-Item -LiteralPath (Join-Path $Root 'router') -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host 'Link router removed: claude:// links open in Claude Desktop directly again.'
+$runtime = Get-RouterDir $Root
+Remove-Item -LiteralPath $runtime -Recurse -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $runtime) { Write-Warning "Could not remove all of $runtime (a file may be in use); delete it yourself." }
+Write-Host 'Link router removed.'
 
 if ($RemoveShortcuts) {
     $config = Read-ProfileConfig $Root
@@ -21,6 +28,14 @@ if ($RemoveShortcuts) {
     foreach ($label in @($config.defaultName) + @($config.profiles | ForEach-Object name)) {
         Remove-Item -LiteralPath (Join-Path $desktop "Claude ($label).lnk") -ErrorAction SilentlyContinue
     }
+    foreach ($ico in 'claude.ico', 'claude-profile.ico') { Remove-Item -LiteralPath (Join-Path $Root $ico) -ErrorAction SilentlyContinue }
     Write-Host 'Desktop shortcuts removed.'
 }
-Write-Host "Profile data is still in $Root. Delete a profile's folder yourself to remove its sign-in and local data."
+
+if ($wasDefault) {
+    Write-Host ''
+    Write-Host 'Windows still has Claude Link Router saved as the default for CLAUDE links. In the Settings page that opens now,'
+    Write-Host 'choose Claude for CLAUDE links (Choose defaults by link type > CLAUDE). If Windows later asks which app to use, pick Claude.'
+    Open-DefaultAppsPage
+}
+Write-Host "Profile data and profiles.json are still in $Root. Delete a profile's folder yourself to remove its sign-in and local data."
