@@ -2,6 +2,7 @@ name: tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -15,9 +16,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Routing rules
+      - name: Tests
         shell: powershell
-        run: .\tests\Get-LinkTarget.Tests.ps1
+        run: .\tests\ClaudeProfiles.Tests.ps1
       - name: Scripts parse
         shell: powershell
         run: |
@@ -28,3 +29,13 @@ jobs:
             if ($errors) { $errors | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" }; $bad++ }
           }
           if ($bad) { exit 1 }
+      - name: Lint
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Repository PSGallery -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.23.0
+          $results = @('src', 'install.ps1', 'uninstall.ps1') | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+          }
+          $results | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+          if ($results | Where-Object { $_.Severity -in 'Error', 'Warning' }) { exit 1 }
