@@ -2,6 +2,7 @@ name: tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -28,3 +29,13 @@ jobs:
             if ($errors) { $errors | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" }; $bad++ }
           }
           if ($bad) { exit 1 }
+      - name: Lint
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Repository PSGallery -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.23.0
+          $results = @('src', 'install.ps1', 'uninstall.ps1') | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings .\PSScriptAnalyzerSettings.psd1
+          }
+          $results | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+          if ($results | Where-Object { $_.Severity -in 'Error', 'Warning' }) { exit 1 }
